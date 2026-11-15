@@ -295,7 +295,9 @@ func _make_inventory_chip(item_id: String, count: int) -> Control:
 
 
 func _populate_log(log_lines: Variant) -> void:
-	if typeof(log_lines) != TYPE_ARRAY:
+	# main._build_run_summary_data 给的是 PackedStringArray（typeof = TYPE_PACKED_STRING_ARRAY），
+	# 以前只认 TYPE_ARRAY，结算单「系统日志」一直是空的。
+	if typeof(log_lines) != TYPE_ARRAY and typeof(log_lines) != TYPE_PACKED_STRING_ARRAY:
 		_log_label.text = ""
 		return
 	var lines: PackedStringArray = []

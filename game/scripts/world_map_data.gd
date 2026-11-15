@@ -245,6 +245,87 @@ func clear_interior_obstacles(index: int) -> void:
 	cells[index]["foot_blocked"] = []
 
 
+## 室内不放杂物的据点（与 _draw_foot_interior_static_layer 的 skip_obstacle_tiles 一致）。
+static func foot_obstacles_cleared(cell: Dictionary) -> bool:
+	return str(cell.get("story_id", "")) == MARIAN_STORY_ID
+
+
+static func _is_foot_door_lane_tile(tile: Vector2i, cols: int, rows: int) -> bool:
+	var south := Vector2i(clampi(FOOT_DOOR_TILE.x, 0, cols - 1), clampi(FOOT_DOOR_TILE.y, 0, rows - 1))
+	var north := Vector2i(clampi(FOOT_DOOR_TILE_NORTH.x, 0, cols - 1), clampi(FOOT_DOOR_TILE_NORTH.y, 0, rows - 1))
+	return (
+		tile == south
+		or tile == south + Vector2i(0, -1)
+		or tile == north
+		or tile == north + Vector2i(0, 1)
+	)
+
+
+## BUG D：从门口出发按 4 邻接能走到的格子（与 FootMovement 的碰撞一致）。
+static func foot_reachable_tiles(cols: int, rows: int, blocked: Dictionary, start: Vector2i) -> Dictionary:
+	var visited: Dictionary = {}
+	if start.x < 0 or start.y < 0 or start.x >= cols or start.y >= rows or blocked.has(start):
+		return visited
+	visited[start] = true
+	var queue: Array[Vector2i] = [start]
+	var neighbors: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while not queue.is_empty():
+		var current: Vector2i = queue.pop_front()
+		for offset in neighbors:
+			var next: Vector2i = current + offset
+			if next.x < 0 or next.y < 0 or next.x >= cols or next.y >= rows:
+				continue
+			if blocked.has(next) or visited.has(next):
+				continue
+			visited[next] = true
+			queue.append(next)
+	return visited
+
+
+func foot_reachable_tiles_from_door(index: int) -> Dictionary:
+	ensure_foot_layout(index)
+	if not is_valid_index(index):
+		return {}
+	var cell := cells[index]
+	var cols: int = maxi(int(cell.get("foot_grid_cols", 1)), 1)
+	var rows: int = maxi(int(cell.get("foot_grid_rows", 1)), 1)
+	return foot_reachable_tiles(cols, rows, FootMovement.blocked_set_from_cell(cell), get_foot_door_tile(index))
+
+
+## 室内本地坐标所在格是否能从门口走到；不能时返回最近的可达格中心，否则原样返回。
+func reachable_foot_local(index: int, local: Vector2, reachable: Dictionary = {}) -> Vector2:
+	if not is_valid_index(index):
+		return local
+	var cell := cells[index]
+	var cols: int = maxi(int(cell.get("foot_grid_cols", 1)), 1)
+	var rows: int = maxi(int(cell.get("foot_grid_rows", 1)), 1)
+	if reachable.is_empty():
+		reachable = foot_reachable_tiles_from_door(index)
+	if reachable.is_empty():
+		return local
+	var tile := Vector2i(int(floorf(local.x / FOOT_TILE_SIZE)), int(floorf(local.y / FOOT_TILE_SIZE)))
+	if tile.x >= 0 and tile.y >= 0 and tile.x < cols and tile.y < rows and reachable.has(tile):
+		return local
+	var best := Vector2i(-1, -1)
+	var best_dist := INF
+	for raw in reachable.keys():
+		var candidate: Vector2i = raw
+		var center := Vector2(
+			float(candidate.x) * FOOT_TILE_SIZE + FOOT_TILE_SIZE * 0.5,
+			float(candidate.y) * FOOT_TILE_SIZE + FOOT_TILE_SIZE * 0.5,
+		)
+		var dist := center.distance_squared_to(local)
+		if dist < best_dist:
+			best_dist = dist
+			best = candidate
+	if best.x < 0:
+		return local
+	return Vector2(
+		float(best.x) * FOOT_TILE_SIZE + FOOT_TILE_SIZE * 0.5,
+		float(best.y) * FOOT_TILE_SIZE + FOOT_TILE_SIZE * 0.5,
+	)
+
+
 func uses_north_foot_door(cell: Dictionary) -> bool:
 	return str(cell.get("story_id", "")) == SENTINEL_STORY_ID
 
@@ -892,6 +973,9 @@ func _build_foot_layout(rng: RandomNumberGenerator, _district_size: Vector2i) ->
 			continue
 		if tile in blocked:
 			continue
+		# BUG D：门口及门内一格永远留空，玩家一进门就不会被杂物堵住。
+		if _is_foot_door_lane_tile(tile, cols, rows):
+			continue
 		blocked.append(tile)
 	# 保证从出生点能走到所有可走格子（优先保留固定障碍）
 	spawn_tile = _pick_foot_spawn_tile(cols, rows, center, blocked)
@@ -994,6 +1078,24 @@ func _generate_resource_spawns_on_walkable(
 	var walkable := _get_walkable_tiles(foot_layout)
 	if walkable.is_empty():
 		return []
+	# BUG D：只在能从门口走到的格子上刷物资。
+	var cols: int = int(foot_layout.get("cols", 0))
+	var rows: int = int(foot_layout.get("rows", 0))
+	var blocked_set: Dictionary = {}
+	for raw in foot_layout.get("blocked", []):
+		if raw is Vector2i:
+			blocked_set[raw] = true
+		elif raw is Dictionary:
+			blocked_set[Vector2i(int(raw.get("x", 0)), int(raw.get("y", 0)))] = true
+	var door := Vector2i(clampi(FOOT_DOOR_TILE.x, 0, cols - 1), clampi(FOOT_DOOR_TILE.y, 0, rows - 1))
+	var reachable := foot_reachable_tiles(cols, rows, blocked_set, door)
+	if not reachable.is_empty():
+		var filtered: Array[Vector2i] = []
+		for tile in walkable:
+			if reachable.has(tile):
+				filtered.append(tile)
+		if not filtered.is_empty():
+			walkable = filtered
 	var pool := walkable.duplicate()
 	for i in range(pool.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)
@@ -1078,6 +1180,14 @@ func ensure_foot_layout(index: int) -> void:
 	if not is_valid_index(index) or not is_district(index):
 		return
 	var cell := cells[index]
+	# 无障碍室内（K-142）：绘制时本来就不画杂物，碰撞也必须为空。
+	# 以前 clear_interior_obstacles 置空后，下一次 ensure 会按种子重新生成障碍 → 看不见的墙。
+	if foot_obstacles_cleared(cell):
+		if int(cell.get("foot_grid_cols", 0)) <= 0 or int(cell.get("foot_grid_rows", 0)) <= 0:
+			cell["foot_grid_cols"] = INTERIOR_COLS
+			cell["foot_grid_rows"] = INTERIOR_ROWS
+		cell["foot_blocked"] = []
+		return
 	if cell.get("foot_blocked", []) is Array and not cell["foot_blocked"].is_empty():
 		_ensure_anchor_obstacle(cell)
 		return
@@ -1791,6 +1901,24 @@ func _generate_fixed_loot_spawns(
 	var walkable := _get_walkable_tiles(foot_layout)
 	if walkable.is_empty():
 		return []
+	# BUG D：只在能从门口走到的格子上刷物资。
+	var cols: int = int(foot_layout.get("cols", 0))
+	var rows: int = int(foot_layout.get("rows", 0))
+	var blocked_set: Dictionary = {}
+	for raw in foot_layout.get("blocked", []):
+		if raw is Vector2i:
+			blocked_set[raw] = true
+		elif raw is Dictionary:
+			blocked_set[Vector2i(int(raw.get("x", 0)), int(raw.get("y", 0)))] = true
+	var door := Vector2i(clampi(FOOT_DOOR_TILE.x, 0, cols - 1), clampi(FOOT_DOOR_TILE.y, 0, rows - 1))
+	var reachable := foot_reachable_tiles(cols, rows, blocked_set, door)
+	if not reachable.is_empty():
+		var filtered: Array[Vector2i] = []
+		for tile in walkable:
+			if reachable.has(tile):
+				filtered.append(tile)
+		if not filtered.is_empty():
+			walkable = filtered
 	var pool := walkable.duplicate()
 	for i in range(pool.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)

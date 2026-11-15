@@ -348,6 +348,17 @@ func _enter_phase(phase: int) -> void:
 			]
 			_primary_btn.text = "接管控制台"
 			_primary_btn.disabled = false
+	call_deferred("_refresh_hover_under_cursor")
+
+
+## 换阶段时按钮会显隐、启用/禁用、换位置；鼠标不动时 Godot 不会重新计算悬停，
+## 这里主动刷新一次，让光标下的按钮立刻进入悬停态、一次点击即可生效。
+func _refresh_hover_under_cursor() -> void:
+	if not is_inside_tree():
+		return
+	var viewport := get_viewport()
+	if viewport != null:
+		viewport.update_mouse_cursor_state()
 
 
 func _reset_body_layout() -> void:
