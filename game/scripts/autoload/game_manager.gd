@@ -52,6 +52,7 @@ var _pending_load_save := false
 var _run_bootstrap: Dictionary = {}
 var _preloaded_game_scene: PackedScene = null
 var _await_enter_overlay_dismiss := false
+var _continue_in_progress := false
 var _preloaded_transition_scene: PackedScene = null
 var _await_transition_overlay_dismiss := false
 var _transition_direction := 0
@@ -355,14 +356,27 @@ func go_to_main_menu() -> void:
 
 
 func continue_from_save() -> void:
+	if _continue_in_progress:
+		return
 	var save_manager := _save_manager()
 	if save_manager == null or not save_manager.has_save():
 		return
+	_continue_in_progress = true
 	_pending_new_game = false
 	_pending_load_save = true
 	run_state = null
 	_play_music_cue("day_exploration", 1.0)
+	# BUG E：读档换场景要在主线程同步跑好几秒；以前点击后画面原样冻住，像是没点上，
+	# 玩家晃鼠标再点才「生效」。先把读取遮罩画出来（等两帧真正上屏），再开始重活。
+	_await_enter_overlay_dismiss = true
+	var transition := _run_transition()
+	if transition != null and transition.has_method("show_cover"):
+		transition.show_cover(0.35, "正在读取存档…", "继续游戏")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_continue_in_progress = false
 	get_tree().change_scene_to_file(SCENE_GAME)
+	_schedule_overlay_safety_dismiss()
 
 
 func consume_load_save_request() -> bool:

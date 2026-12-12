@@ -98,8 +98,18 @@ func _refresh_continue_button() -> void:
 
 
 func _on_continue_pressed() -> void:
-	if SaveManager.has_save():
-		GameManager.continue_from_save()
+	if not SaveManager.has_save():
+		return
+	# BUG E：点下去立刻锁住菜单，避免读档期间排队的重复点击落到别的按钮上。
+	_set_menu_buttons_busy(true)
+	continue_button.text = "  ▶   正在读取…"
+	GameManager.continue_from_save()
+
+
+func _set_menu_buttons_busy(busy: bool) -> void:
+	for button in [new_game_button, tutorial_button, continue_button, journal_button, settings_button]:
+		if is_instance_valid(button):
+			(button as BaseButton).disabled = busy
 
 
 func _on_new_game_pressed() -> void:

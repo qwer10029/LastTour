@@ -466,18 +466,12 @@ func fix_foot_loot_positions(district_index: int) -> void:
 	var map: WorldMapData = _map()
 	if map == null or district_index < 0:
 		return
-	var walkable: Array[Vector2] = map.get_walkable_world_positions(district_index)
-	if walkable.is_empty():
-		return
-	var cell := map.get_cell(district_index)
+	var reachable := map.foot_reachable_tiles_from_door(district_index)
 	var foot_origin := map.get_foot_origin(district_index)
-	var spot_idx := 0
 	for node in _quest_nodes:
-		_snap_loot_node(node, district_index, map, cell, foot_origin, walkable, spot_idx)
-		spot_idx += 1
+		_snap_loot_node(node, district_index, map, foot_origin, reachable)
 	for node in _unlocked_loot_nodes:
-		_snap_loot_node(node, district_index, map, cell, foot_origin, walkable, spot_idx)
-		spot_idx += 1
+		_snap_loot_node(node, district_index, map, foot_origin, reachable)
 
 
 func try_collect_foot_loot(
@@ -782,21 +776,23 @@ func _snap_loot_node(
 	node: Area2D,
 	district_index: int,
 	map: WorldMapData,
-	cell: Dictionary,
 	foot_origin: Vector2,
-	walkable: Array[Vector2],
-	spot_idx: int,
+	reachable: Dictionary,
 ) -> void:
 	if not is_instance_valid(node):
 		return
 	if int(node.get_meta("district_index", -1)) != district_index:
 		return
-	# 任务电池使用 stories.json 中的固定坐标，不要被 snap 到其它 walkable 点
-	if bool(node.get_meta("story_quest", false)):
+	if reachable.is_empty():
 		_set_pickup_foot_local(node, district_index, foot_origin)
 		return
-	if map.is_foot_tile_blocked(cell, foot_origin, node.global_position):
-		node.global_position = walkable[spot_idx % walkable.size()]
+	var local: Vector2 = node.global_position - foot_origin
+	var fixed := map.reachable_foot_local(district_index, local, reachable)
+	if fixed != local:
+		# 任务物品使用 stories.json 中的固定坐标：只要站在可达格里够得着就不动它。
+		var keep := bool(node.get_meta("story_quest", false)) and fixed.distance_to(local) <= FOOT_WALK_LOOT_RADIUS - 4.0
+		if not keep:
+			node.global_position = foot_origin + fixed
 	_set_pickup_foot_local(node, district_index, foot_origin)
 
 

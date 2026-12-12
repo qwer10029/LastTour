@@ -2279,8 +2279,13 @@ func _end_combat_vehicle_destroyed() -> void:
 	if _combat_done:
 		return
 	_combat_done = true
-	_last_result = _build_result()
+	# 车辆损毁 = 本局结束、车外物资被拖走：不再做夜末回收（幸存塔全额退还），
+	# 否则结算单「携带物品」会把布防消耗原样加回去，显示的是开战前的旧背包。
+	_last_result = _build_result(true)
 	_last_result["outcome"] = "vehicle_destroyed"
+	# 结算文字的「防御塔返还 / 击毁回收」也不再列出（什么都没带回来）。
+	_last_result["tower_refund"] = {}
+	_last_result["kill_log"] = []
 	_last_result["loss_severity"] = "total"
 	_last_result["inventory_loss"] = _exploration_inventory
 	_last_result["message"] = "车辆防线被突破，车外物资被拖走，乘员失联。本局勘探终止。"
@@ -2417,7 +2422,7 @@ func _finish_session() -> void:
 	session_finished.emit(result)
 
 
-func _build_result() -> Dictionary:
+func _build_result(vehicle_destroyed: bool = false) -> Dictionary:
 	var outcome: String = "success"
 	var loss_severity: String = "none"
 	var fuel_loss: float = 0.0
@@ -2449,7 +2454,7 @@ func _build_result() -> Dictionary:
 			inv_loss = randi_range(1, 2)
 		"severe":
 			inv_loss = randi_range(3, 5)
-	var salvage := _settle_salvage()
+	var salvage: Dictionary = {} if vehicle_destroyed else _settle_salvage()
 	# 关键：把回收物资加回本地背包，这样 final_backpack_dict 才包含它们
 	if _local_backpack != null:
 		for item_id: String in salvage.keys():

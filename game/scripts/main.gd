@@ -88,6 +88,7 @@ var _world_map_paused_time := false
 var _drive_exit_locked: bool = false  ## 到岔口后须先松开方向键，再按一次才选路
 var _current_layer: int = 1
 var _elevator_repair_progress: int = 0
+var _layer_advance_busy := false
 var _run_ended := false
 ## 已离开的楼层累计探索格数（结算「地图探索」统计整局，而不只是当前楼层）。
 var _explored_prior_layers := 0
@@ -501,7 +502,13 @@ func _on_world_map_closed() -> void:
 	if not _world_map_paused_time:
 		return
 	_world_map_paused_time = false
-	if is_instance_valid(time_system) and not _game_paused and not _backpack_open and not _is_night_phase():
+	if (
+		is_instance_valid(time_system)
+		and not _game_paused
+		and not _backpack_open
+		and not _is_night_phase()
+		and not _should_pause_day_night_for_terminal_sequence()
+	):
 		time_system.resume()
 
 
@@ -1240,12 +1247,22 @@ func _process_foot(delta: float) -> void:
 	_foot_move_dir = input_vector.normalized()
 	_foot_is_walking = true
 	_foot_walk_phase += delta * 10.5
-	var next_local := _foot_local_pos + input_vector * 96.0 * delta
-	next_local.x = clampf(next_local.x, 8.0, foot_area.size.x - 8.0)
-	next_local.y = clampf(next_local.y, 8.0, foot_area.size.y - 8.0)
-	var foot_origin := _map.get_foot_origin(_current_district_index)
-	var world_next := foot_origin + next_local
-	if not _is_foot_blocked_at(world_next):
+	# BUG D：整步被挡时沿单轴滑动、对齐通道口，不再贴着杂物角原地卡住。
+	var foot_cell := _map.get_cell(_current_district_index)
+	var foot_cols := maxi(int(foot_cell.get("foot_grid_cols", 1)), 1)
+	var foot_rows := maxi(int(foot_cell.get("foot_grid_rows", 1)), 1)
+	var foot_blocked := FootMovement.blocked_set_from_cell(foot_cell)
+	var area_size := foot_area.size
+	var next_local := FootMovement.step(
+		_foot_local_pos,
+		input_vector,
+		delta,
+		area_size,
+		func(local: Vector2) -> bool: return FootMovement.is_local_blocked(
+			local, area_size, foot_cols, foot_rows, foot_blocked, float(WorldMapData.FOOT_TILE_SIZE)
+		),
+	)
+	if next_local != _foot_local_pos:
 		_foot_local_pos = next_local
 		_apply_foot_world_position()
 		_refresh_focus()
@@ -2035,6 +2052,9 @@ func _repair_with_material(material: String) -> void:
 
 	_elevator_repair_progress += 1
 	_refresh_ui()
+	# 控制台上的「F 修复电梯 · n/3」画在室内画布里，室内只在脏标记或玩家移动时重画；
+	# 不标脏的话站着不动连点，标签会一直停在 0/3。
+	_mark_overworld_dirty()
 
 	if _elevator_repair_progress >= _current_repair_cost():
 		_refresh_repair_choice_popup("电梯修复完成", false)
@@ -2042,7 +2062,7 @@ func _repair_with_material(material: String) -> void:
 		if _current_layer >= total_layers:
 			_request_terminal_access()
 		else:
-			_advance_layer()
+			_advance_layer_behind_cover()
 		return
 
 	_refresh_repair_choice_popup("已推进 1 步修复", false)
@@ -2336,13 +2356,27 @@ func _close_backpack() -> void:
 	_backpack_open = false
 	if is_instance_valid(_backpack_ui):
 		_backpack_ui.hide_backpack()
-	if is_instance_valid(time_system) and not _game_paused and not _is_night_phase() and not _world_map_holds_time_pause():
+	# BUG F：雷霆布防前 / 终端阶段日夜钟被冻结；关背包不能把它解冻（否则黄昏倒数跑完直接开普通夜战）。
+	if (
+		is_instance_valid(time_system)
+		and not _game_paused
+		and not _is_night_phase()
+		and not _world_map_holds_time_pause()
+		and not _should_pause_day_night_for_terminal_sequence()
+	):
 		time_system.resume()
 
 
 func _on_backpack_closed() -> void:
 	_backpack_open = false
-	if is_instance_valid(time_system) and not _game_paused and not _is_night_phase() and not _world_map_holds_time_pause():
+	# BUG F：雷霆布防前 / 终端阶段日夜钟被冻结；关背包不能把它解冻（否则黄昏倒数跑完直接开普通夜战）。
+	if (
+		is_instance_valid(time_system)
+		and not _game_paused
+		and not _is_night_phase()
+		and not _world_map_holds_time_pause()
+		and not _should_pause_day_night_for_terminal_sequence()
+	):
 		time_system.resume()
 
 
@@ -2532,6 +2566,15 @@ func _tick_survival(delta: float) -> void:
 	# 读档 / 黎明切场景时白天场景已在遮罩后面跑物理帧：遮罩还盖着（含淡出）时玩家看不到也操作不了，
 	# 不应扣体力。体力只在玩家真正在白天/黄昏探索时下降。
 	if _is_scene_transition_covering():
+		return
+	# BUG G：体力消耗跟日夜钟走（0.45/秒，survival_config.json）。以前只看「白天/黄昏」阶段，
+	# 雷霆战后 L3 日夜钟被冻结（终端阶段）时阶段仍是白天，体力照常按 0.45/秒 掉，终端界面里也一样。
+	# 现在：钟停（终端阶段冻结 / 任何暂停）或终端界面打开时，体力都不掉。
+	if _should_pause_day_night_for_terminal_sequence():
+		return
+	if is_instance_valid(time_system) and time_system.is_paused():
+		return
+	if is_instance_valid(_communication_terminal) and _communication_terminal.visible:
 		return
 	_survival.tick(delta)
 
@@ -3173,6 +3216,8 @@ func _tick_continue_input_guard(delta: float) -> void:
 		var viewport := get_viewport()
 		if viewport != null:
 			viewport.gui_release_focus()
+			# 按钮从 IGNORE/禁用恢复时光标没动，Godot 不会自己重算悬停；主动刷新。
+			viewport.update_mouse_cursor_state()
 
 
 func _consume_continue_input_guard_event(event: InputEvent) -> bool:
@@ -4714,39 +4759,33 @@ func _is_foot_blocked_at(world_pos: Vector2) -> bool:
 	var foot_origin := _map.get_foot_origin(_current_district_index)
 	var foot_area := _map.get_foot_area_rect(_current_district_index)
 	var cell := _map.get_cell(_current_district_index)
-	var local := world_pos - foot_origin
-	if local.x < 0.0 or local.y < 0.0 or local.x >= foot_area.size.x or local.y >= foot_area.size.y:
-		return true
-	var probe_offsets: Array[Vector2] = [
-		Vector2.ZERO, Vector2(-6, 0), Vector2(6, 0), Vector2(0, -6), Vector2(0, 6),
-	]
-	for offset in probe_offsets:
-		var probe_pos: Vector2 = world_pos + offset
-		var probe_local: Vector2 = probe_pos - foot_origin
-		if probe_local.x < 0.0 or probe_local.y < 0.0 or probe_local.x >= foot_area.size.x or probe_local.y >= foot_area.size.y:
-			continue
-		if _map.is_foot_tile_blocked(cell, foot_origin, probe_pos):
-			return true
-	return false
+	return FootMovement.is_local_blocked(
+		world_pos - foot_origin,
+		foot_area.size,
+		maxi(int(cell.get("foot_grid_cols", 1)), 1),
+		maxi(int(cell.get("foot_grid_rows", 1)), 1),
+		FootMovement.blocked_set_from_cell(cell),
+		float(WorldMapData.FOOT_TILE_SIZE),
+	)
 
 
 func _fix_district_pickup_positions(district_index: int) -> void:
 	if district_index < 0:
 		return
-	var walkable: Array[Vector2] = _map.get_walkable_world_positions(district_index)
-	if walkable.is_empty():
+	# BUG D：不只是压在障碍格上的物资，被杂物围死、从门口走不到的也挪到最近的可达格。
+	var reachable := _map.foot_reachable_tiles_from_door(district_index)
+	if reachable.is_empty():
 		return
-	var rect := _map.cell_rect(district_index)
-	var cell := _map.get_cell(district_index)
-	var spot_idx := 0
+	var foot_origin := _map.get_foot_origin(district_index)
 	for node in _resource_nodes:
 		if not is_instance_valid(node):
 			continue
 		if int(node.get_meta("district_index", -1)) != district_index:
 			continue
-		if _map.is_foot_tile_blocked(cell, _map.get_foot_origin(district_index), node.global_position):
-			node.global_position = walkable[spot_idx % walkable.size()]
-			spot_idx += 1
+		var local: Vector2 = node.global_position - foot_origin
+		var fixed := _map.reachable_foot_local(district_index, local, reachable)
+		if fixed != local:
+			node.global_position = foot_origin + fixed
 
 
 func _clamp_to_walkable(position: Vector2) -> Vector2:
@@ -5686,6 +5725,29 @@ func _generate_layer_map() -> void:
 	_elevator_repair_progress = 0
 	_current_district_index = -1
 	_apply_overworld_biome_for_layer()
+
+
+## BUG E：第三次修复点击后要同步生成整层地图（主线程卡好几秒）。以前画面原样冻住，
+## 看起来像点击没生效，玩家晃鼠标再点才「生效」。先把遮罩画上屏，再跑重活，最后淡出。
+func _advance_layer_behind_cover() -> void:
+	if _layer_advance_busy:
+		return
+	_layer_advance_busy = true
+	var transition := get_node_or_null("/root/RunTransition")
+	var covered := false
+	if transition != null and transition.has_method("show_cover") and is_inside_tree():
+		transition.show_cover(0.4, "正在前往第 %d 层…" % (_current_layer + 1), "电梯修复完成")
+		covered = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_advance_layer()
+	if covered and is_instance_valid(transition):
+		if transition.has_method("finish_cover_progress"):
+			await transition.finish_cover_progress("准备就绪")
+		if transition.has_method("fade_out_cover"):
+			await transition.fade_out_cover()
+	_layer_advance_busy = false
+
 
 func _advance_layer() -> void:
 	if _run_ended:
