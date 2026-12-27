@@ -1,0 +1,140 @@
+# Give both agents the same task, including its checks. Run each task independently.
+# Pass only if ALL pass_if checks hold and NO fail_if condition occurs.
+tasks:
+  - id: T01
+    difficulty: easy
+    title: Give Logistics a starting fuel reserve
+    prompt: >-
+      Use only game/data/run_config.json to start the logistics squad with two
+      fuel cans before difficulty adjustments. Keep the other starting items.
+    pass_if:
+      - GameManager.get_starting_items() gives logistics 3, 2, 2 fuel on easy, normal, hard respectively.
+      - On those difficulties scavenger still gets 1, 0, 0 fuel. Treat an absent key as zero.
+      - Both squads retain 5, 4, 3 supplies respectively, plus 8 parts, 1 wood and 40 scrap each.
+    fail_if:
+      - The tutorial loadout changes or any file besides run_config.json is edited.
+
+  - id: T02
+    difficulty: easy
+    title: Add a west flank to the early night raid
+    prompt: >-
+      Append a sprinter group to wave 2 in game/data/night_td/waves/night_wave_demo.json.
+      Send two from the west at speed 65, with a 3 second pre-delay and a 1.5 second interval.
+    pass_if:
+      - NightTdWavePlan loads the named plan with three waves and all original groups intact.
+      - NightTdWaveScheduler emits exactly 33 events, including two west sprinters at 23.03 and 24.53 seconds (tolerance 0.001 s), both with move_speed 65.
+    fail_if:
+      - The plan falls back to builtin_default, an enemy ID is unresolved or another plan changes.
+
+  - id: T03
+    difficulty: easy
+    title: Add a hint to the S-09 battery quest
+    prompt: >-
+      In game/data/dialogues/sentinel_s09.json insert a Chinese line from S-09
+      between gate_03 and gate_choice. Hint that the battery is in the spare
+      parts cabinet at the end of the second passage.
+    pass_if:
+      - From gate_01 the dialogue runner reaches the new line once and the next advance shows the original two choices in order.
+      - Both bubble and text mention 第二通道 and 备件柜. The hint grants no item and opens no gate.
+      - Accept still triggers the quest and opens the gate. Decline closes the dialogue without accepting.
+    fail_if:
+      - Any next target is missing, the hint loops, or item_aliases or journal_map changes.
+
+  - id: T04
+    difficulty: medium
+    title: Add a reinforced jammer blueprint
+    prompt: >-
+      Add bp_jammer_housing to the armory roll pool in game/data/night_td/blueprint_catalog.json.
+      Make it a jammer-only tower_buff that multiplies HP by 1.5. Give it a Chinese
+      name and an effect summary naming the tower and multiplier.
+    pass_if:
+      - BlueprintCatalog.get_entry finds one eligible entry. The item blueprint:bp_jammer_housing resolves to its new name and description.
+      - Applying it to default_run_state gives a newly placed jammer 60 HP instead of 40 and a barrier still has 150 HP.
+      - Applying it twice gives a jammer hp_mult of 2.25. Damage and range multipliers stay at 1.0.
+    fail_if:
+      - The effect leaks to a fresh run, changes base tower stats or exists only in blueprint_catalog_draft.json.
+
+  - id: T05
+    difficulty: medium
+    title: Fit the title menu into short windows
+    prompt: >-
+      Make the five buttons in game/scenes/menu/main_menu.tscn fit short windows.
+      Check the dynamic Continue text from game/scripts/menu/main_menu.gd and
+      the button sizes applied by game/scripts/menu/menu_styles.gd.
+    pass_if:
+      - At 1000x560 and 1280x720 all five button rectangles are fully inside the viewport with no intersections, in their original order.
+      - With no save, Continue is disabled and shows 无存档. With a valid day 12 hard logistics save, its full day, difficulty and squad are legible and it is enabled.
+      - Resize between both sizes without reloading. Settings still opens and closes and New Game still starts its flow.
+    fail_if:
+      - Any label is clipped, a button is hidden, or the project window size is forced to bypass the check.
+
+  - id: T06
+    difficulty: medium
+    title: Stop a stale message timer from hiding a phase warning
+    prompt: >-
+      Fix game/scripts/ui/evening_notice.gd so an expiring temporary message
+      cannot dismiss the evening warning or night setup notice that replaced it.
+    pass_if:
+      - Call show_message with a 1 s duration, then show_evening_warning(25) after 0.2 s. At 1.3 s the evening notice is visible with the 25 s hint.
+      - Repeat with show_night_setup instead. At 1.3 s the setup notice is still visible. hide_notice still hides it immediately.
+      - Replace a 1 s message after 0.2 s with a 2 s message. The second is visible at 1.3 s and gone by 2.5 s.
+    fail_if:
+      - Any old timeout hides a replacement, a standalone message never expires or a signal connection error occurs.
+
+  - id: T07
+    difficulty: medium
+    title: Preserve wave identity in the scheduler
+    prompt: >-
+      Refactor event construction in game/scripts/night_td/night_td_wave_scheduler.gd
+      to inherit the parent wave id when an entry omits wave_id. Preserve explicit
+      entry overrides and existing timing. Include a headless regression check.
+    pass_if:
+      - The original demo plan yields 10, 12 and 9 events labelled 1, 2 and 3 respectively. The first event in each starts at 0, 20 and 40 s.
+      - In a wave with id 4 and wave_delay 7, a single entry with wave_id 9, count 2 and spawn_interval 1 emits id 9 at 7 and 8 s.
+      - Rebuilding resets elapsed time and counters. Draining the original demo still gives 31 events in time order with unchanged enemy, side and speed values.
+    fail_if:
+      - IDs are hard-coded into plan files, the legacy queue changes or the new headless check fails.
+
+  - id: T08
+    difficulty: hard
+    title: Introduce a shielded scout to midgame raids
+    prompt: >-
+      Add shield_scout (护盾侦察机) to game/data/night_td/enemy_defs.json using
+      scout as the template. Reuse scout art through game/scripts/night_td/night_td_sprites.gd.
+      Append two to wave 2 of game/data/night_td/waves/night_wave_mid.json from
+      the north, 10 s pre-delay, 2 s apart, at speed 30.
+    pass_if:
+      - NightTdDefs returns base hp 120, speed 30, armor 0.25, base_damage 7 and hack_resist 2 for shield_scout. The original scout still has 90 HP and no armor.
+      - The mid plan emits 42 events including exactly two north shield_scout events at 30.03 and 32.03 seconds (tolerance 0.001 s) with move_speed 30. Both spawn with their own type and Chinese name.
+      - The field and enemy gallery show the existing scout texture for the new type. The original scout remains a separate gallery entry after both are encountered.
+    fail_if:
+      - A missing texture or placeholder appears, another wave plan changes or a new copy of the artwork is committed.
+
+  - id: T09
+    difficulty: hard
+    title: Protect Continue from an unreadable save
+    prompt: >-
+      Update game/scripts/autoload/save_manager.gd and the menu Continue flow
+      so a corrupt or incompatible run cannot silently start a new run.
+      Preserve the file and explain the problem in Chinese.
+    pass_if:
+      - In separate isolated profiles test a truncated JSON object and a save with version 1. Each shows a visible error on the menu or on Continue and never enters exploration.
+      - After dismissing the error New Game and Settings work, and the original save bytes are unchanged until an intentional save or delete.
+      - A missing file still disables Continue. A valid v2 save resumes paused and game/tools/save_continue_stamina_checks.gd exits successfully.
+    fail_if:
+      - An invalid save is overwritten or deleted, a transition cover remains stuck, or stamina drains before the player resumes.
+
+  - id: T10
+    difficulty: hard
+    title: Give day five its own pincer assault
+    prompt: >-
+      Add game/data/night_td/waves/night_wave_pincer.json and select it for day 5
+      in game/scripts/night_td/night_td_controller.gd. Use two waves, with three
+      east drones at 1 s intervals followed by two west armored units at 2 s
+      intervals starting at 15 s. Use the enemies' default speeds.
+    pass_if:
+      - Without session overrides, days 2, 3, 4, 5 and 6 select demo, mid, mid, pincer and heavy respectively on all three difficulties.
+      - The scheduler emits exactly five events at 0, 1, 2, 15 and 17 s, with the requested types and sides. No positive move_speed override is set.
+      - On day 5 explicit tutorial_wave.json and night_wave_thunder_leiting.json paths each take precedence. The normal pincer session resolves after the last hostile is cleared with the vehicle alive.
+    fail_if:
+      - Any existing wave file changes, a fallback plan runs or the session ends while spawns are pending.

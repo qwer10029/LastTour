@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "End Journey evaluation run",
+  "description": "One completed task, trial and arm after converting CSV numbers. The three identifiers together must be unique within a results file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id", "trial", "arm", "pass_at_1", "retry_rounds", "wall_time_sec",
+    "files_changed", "validator_errors_caught", "visual_defects_found", "manual_fix_required"
+  ],
+  "properties": {
+    "task_id": {"type": "string", "pattern": "^T(0[1-9]|10)$"},
+    "trial": {"type": "integer", "minimum": 1, "description": "Pair the same trial number across arms for each task."},
+    "arm": {"enum": ["baseline", "with_harness"]},
+    "pass_at_1": {
+      "type": "integer", "enum": [0, 1],
+      "description": "1 if the first submission passes all checks without reviewer feedback or intervention."
+    },
+    "retry_rounds": {
+      "type": "integer", "minimum": 0,
+      "description": "Additional submissions after the first review, excluding internal edits and tool calls."
+    },
+    "wall_time_sec": {
+      "type": "number", "minimum": 0,
+      "description": "Elapsed seconds from prompt through last submission or timeout, including agent tool use and retries, excluding reviewer wait."
+    },
+    "files_changed": {
+      "type": "integer", "minimum": 0,
+      "description": "Distinct project files added, modified or deleted in the final agent diff, excluding harness setup, caches and evaluation output."
+    },
+    "validator_errors_caught": {
+      "type": "integer", "minimum": 0,
+      "description": "Distinct new errors reported by the designated validator during the agent run. Count repeats once. Zero if unavailable to the agent."
+    },
+    "visual_defects_found": {
+      "type": "integer", "minimum": 0,
+      "description": "Distinct visual defects found by reviewers across submissions, including those fixed on retry. Exclude unrelated pre-existing defects."
+    },
+    "manual_fix_required": {
+      "type": "integer", "enum": [0, 1],
+      "description": "1 if human edits were needed or the last submission still requires a fix."
+    }
+  },
+  "if": {"properties": {"pass_at_1": {"const": 1}}},
+  "then": {"properties": {"retry_rounds": {"const": 0}, "manual_fix_required": {"const": 0}}}
+}
