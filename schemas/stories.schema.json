@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stories",
+  "description": "StoryData districts, quests, rewards and ending requirements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["required_stories_for_truth","required_for_truth","stories"],
+  "properties": {
+    "required_stories_for_truth": {
+      "description": "Stories required by the story-based ending check.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Story ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "uniqueItems": true
+    },
+    "required_for_truth": {
+      "description": "Journal entries required by the encounter-based ending check.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Encounter ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "uniqueItems": true
+    },
+    "stories": {
+      "description": "Story records.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "Story or boss encounter.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["story_id","title","npc_id","spawn_layer","dialogue_path"],
+        "properties": {
+          "story_id": {"description":"Unique story key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "title": {"description":"Story title.","type":"string","pattern":"\\S"},
+          "npc_id": {"description":"Canonical NPC ID for journal linkage.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "district_tag": {"description":"Unique special district lookup tag.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "building_type": {
+            "description": "Map building type.",
+            "type": "string",
+            "enum": ["warehouse","garage","market","archive","hub","barracks","armory","radar","command","elevator","kunlun_control"]
+          },
+          "building_label": {"description":"Building sign.","type":"string","pattern":"\\S"},
+          "spawn_layer": {"description":"World layer.","type":"integer","minimum":1,"maximum":3},
+          "spawn_near_start": {"description":"Prefer a district near the start.","type":"boolean"},
+          "interior_encounter": {"description":"Start dialogue indoors.","type":"boolean"},
+          "lock_exit_until_resolved": {"description":"Prevent early exit from the interior.","type":"boolean"},
+          "prompt_disembark": {"description":"Approach prompt.","type":"string","pattern":"\\S"},
+          "prompt_return": {"description":"Quest hand-in prompt.","type":"string","pattern":"\\S"},
+          "prompt_reward": {"description":"Reward prompt.","type":"string","pattern":"\\S"},
+          "dialogue_path": {
+            "description": "Godot path to this story’s dialogue graph.",
+            "type": "string",
+            "pattern": "^res://data/dialogues/[a-zA-Z0-9_-]+\\.json$"
+          },
+          "quest": {
+            "description": "Collection objective.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hint","collect_item_id","collect_count","pickup_label","interior_offsets"],
+            "properties": {
+              "hint": {"description":"Active quest instructions.","type":"string","pattern":"\\S"},
+              "collect_item_id": {"description":"Quest item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "collect_count": {"description":"Number required, matching the offsets.","type":"integer","minimum":1,"maximum":9007199254740991},
+              "pickup_label": {"description":"Pickup display label.","type":"string","pattern":"\\S"},
+              "interior_offsets": {
+                "description": "One position per item.",
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref":"#/$defs/offset"},
+                "uniqueItems": true
+              },
+              "interact_to_collect": {"description":"Use an interactable prop instead of automatic pickup.","type":"boolean"},
+              "pickup_prop": {
+                "description": "WorldMapData terrain prop.",
+                "type": "string",
+                "enum": ["grass_clump","rock_small","rock_large","dead_tree","rubble_pile"]
+              },
+              "interact_hint": {"description":"Prop interaction prompt.","type":"string","pattern":"\\S"}
+            }
+          },
+          "reward_loot": {
+            "description": "Reward groups by dialogue loot key.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+            "additionalProperties": {
+              "description": "Loot bucket.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pickups"],
+              "properties": {"pickups":{"$ref":"#/$defs/pickups"}}
+            }
+          },
+          "interior_ambient_loot": {"$ref":"#/$defs/pickups","description":"Unconditional indoor loot."},
+          "tactical_hidden_sites": {
+            "description": "Sites revealed by this encounter.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "description": "Hidden site.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["building_type","building_label"],
+              "properties": {
+                "building_type": {
+                  "description": "Map building type.",
+                  "type": "string",
+                  "enum": ["warehouse","garage","market","archive","hub","barracks","armory","radar","command","elevator","kunlun_control"]
+                },
+                "building_label": {"description":"Building sign.","type":"string","pattern":"\\S"}
+              }
+            }
+          }
+        },
+        "dependentRequired": {
+          "district_tag": ["building_type"],
+          "building_label": ["building_type"],
+          "building_type": ["building_label","district_tag","spawn_near_start","prompt_disembark"],
+          "quest": ["building_type","prompt_return"],
+          "interior_encounter": ["building_type"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "offset": {
+      "description": "Local pixel coordinates [x, y] in the 14 by 10 tile interior.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [{"description":"Horizontal offset.","type":"number","minimum":0,"exclusiveMaximum":392},{"description":"Vertical offset.","type":"number","minimum":0,"exclusiveMaximum":280}]
+    },
+    "pickups": {
+      "description": "Items placed in the interior.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "A pickup.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item_id","offset"],
+        "properties": {
+          "item_id": {"description":"Inventory item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "offset": {"$ref":"#/$defs/offset"}
+        }
+      }
+    }
+  }
+}

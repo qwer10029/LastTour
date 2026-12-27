@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "survival_config",
+  "description": "PlayerSurvival stamina settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stamina_max","stamina_decay_per_sec"],
+  "properties": {
+    "stamina_max": {"description":"Full stamina at run start and restoration cap.","type":"number","minimum":1},
+    "stamina_decay_per_sec": {"description":"Stamina spent per second of daytime clock.","type":"number","minimum":0}
+  }
+}

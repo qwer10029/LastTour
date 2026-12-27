@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "blueprint_catalog",
+  "description": "BlueprintCatalog random buffs. The review draft uses the same format.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["starter_unlocked_towers","tower_roster","target_scopes","blueprint_categories","blueprints","roll_pool_suggestion"],
+  "properties": {
+    "_readme": {"description":"Author notes.","type":"string","pattern":"\\S"},
+    "_balance_notes": {
+      "description": "Free-form design notes by topic.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Topic.","type":"string","pattern":"\\S"},
+      "additionalProperties": {"description":"Author notes.","type":"string","pattern":"\\S"}
+    },
+    "starter_unlocked_towers": {
+      "description": "Initial tower IDs.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Roster ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "uniqueItems": true
+    },
+    "tower_roster": {
+      "description": "Tower metadata and balance snapshots.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "A roster member.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","name","role","starter","upkeep","base"],
+        "properties": {
+          "id": {"description":"Tower type ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "name": {"description":"Display name.","type":"string","pattern":"\\S"},
+          "role": {"description":"Tactical role.","type":"string","pattern":"\\S"},
+          "starter": {"description":"Listed as initially unlocked.","type":"boolean"},
+          "upkeep": {"description":"Nominal power per second.","type":"number","minimum":0},
+          "base": {
+            "description": "Reference stats.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hp"],
+            "properties": {
+              "hp": {"description":"Maximum HP.","type":"number","exclusiveMinimum":0},
+              "damage": {"description":"Damage per hit.","type":"number","minimum":0},
+              "range": {"description":"Range in pixels.","type":"number","minimum":0},
+              "fire_interval": {"description":"Seconds between shots.","type":"number","minimum":0},
+              "one_shot": {"description":"Consumed on trigger.","type":"boolean"},
+              "slow_factor": {"description":"Remaining speed fraction.","type":"number","minimum":0,"maximum":1},
+              "hack_rate": {"description":"Hacking progress per second.","type":"number","exclusiveMinimum":0},
+              "splash_radius": {"description":"Area damage radius in pixels.","type":"number","exclusiveMinimum":0}
+            }
+          }
+        }
+      }
+    },
+    "target_scopes": {
+      "description": "Supported tower groups.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["all_towers","all_combat_towers","all_powered_towers","single_tower"],
+      "properties": {
+        "all_towers": {"description":"Meaning of all_towers.","type":"string","pattern":"\\S"},
+        "all_combat_towers": {"description":"Meaning of all_combat_towers.","type":"string","pattern":"\\S"},
+        "all_powered_towers": {"description":"Meaning of all_powered_towers.","type":"string","pattern":"\\S"},
+        "single_tower": {"description":"Meaning of single_tower.","type":"string","pattern":"\\S"}
+      }
+    },
+    "blueprint_categories": {
+      "description": "Supported buff categories.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["global_buff","tower_buff","power_capacity","power_generation","power_bundle"],
+      "properties": {
+        "global_buff": {"description":"Meaning of global_buff.","type":"string","pattern":"\\S"},
+        "tower_buff": {"description":"Meaning of tower_buff.","type":"string","pattern":"\\S"},
+        "power_capacity": {"description":"Meaning of power_capacity.","type":"string","pattern":"\\S"},
+        "power_generation": {"description":"Meaning of power_generation.","type":"string","pattern":"\\S"},
+        "power_bundle": {"description":"Meaning of power_bundle.","type":"string","pattern":"\\S"}
+      }
+    },
+    "blueprints": {
+      "description": "Weighted drop candidates.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "One blueprint.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","category","target","display_name","effect_summary","effects","rarity"],
+        "properties": {
+          "id": {"description":"Unique ID used after the blueprint: prefix.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "category": {
+            "description": "Application and roll category.",
+            "type": "string",
+            "enum": ["global_buff","tower_buff","power_capacity","power_generation","power_bundle"]
+          },
+          "target": {"description":"Tower ID, global scope or reactor.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "display_name": {"description":"Item name.","type":"string","pattern":"\\S"},
+          "effect_summary": {"description":"Item description.","type":"string","pattern":"\\S"},
+          "effects": {
+            "description": "Changes applied to the target.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "damage_mult": {"description":"Hit damage multiplier.","type":"number","exclusiveMinimum":0},
+              "range_mult": {"description":"Targeting range multiplier.","type":"number","exclusiveMinimum":0},
+              "hp_mult": {"description":"Durability multiplier.","type":"number","exclusiveMinimum":0},
+              "firerate_mult": {"description":"Attack frequency multiplier.","type":"number","exclusiveMinimum":0},
+              "upkeep_mult": {"description":"Power cost multiplier.","type":"number","exclusiveMinimum":0},
+              "salvage_mult": {"description":"Salvage yield multiplier.","type":"number","exclusiveMinimum":0},
+              "slow_mult": {"description":"Slow strength multiplier.","type":"number","exclusiveMinimum":0},
+              "hack_rate_mult": {"description":"Hacking speed multiplier.","type":"number","exclusiveMinimum":0},
+              "splash_radius_mult": {"description":"Splash radius multiplier.","type":"number","exclusiveMinimum":0},
+              "reactor_starting_add": {"description":"Extra starting energy.","type":"number","exclusiveMinimum":0},
+              "reactor_capacity_add": {"description":"Extra storage.","type":"number","exclusiveMinimum":0},
+              "reactor_capacity_mult": {"description":"Storage multiplier.","type":"number","exclusiveMinimum":0},
+              "reactor_production_add": {"description":"Extra production per second.","type":"number","exclusiveMinimum":0},
+              "reactor_production_mult": {"description":"Production multiplier.","type":"number","exclusiveMinimum":0}
+            },
+            "minProperties": 1
+          },
+          "rarity": {"description":"Rarity tier.","type":"string","enum":["common","uncommon","rare","legendary"]},
+          "notes": {"description":"Author notes.","type":"string","pattern":"\\S"}
+        }
+      }
+    },
+    "roll_pool_suggestion": {
+      "description": "Drop weighting.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weights"],
+      "properties": {
+        "_comment": {"description":"Author notes.","type":"string","pattern":"\\S"},
+        "weights": {
+          "description": "Base weight per candidate by category.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["global_buff","tower_buff","power_capacity","power_generation","power_bundle"],
+          "properties": {
+            "global_buff": {"description":"Relative global_buff weight.","type":"integer","minimum":1,"maximum":9007199254740991},
+            "tower_buff": {"description":"Relative tower_buff weight.","type":"integer","minimum":1,"maximum":9007199254740991},
+            "power_capacity": {"description":"Relative power_capacity weight.","type":"integer","minimum":1,"maximum":9007199254740991},
+            "power_generation": {"description":"Relative power_generation weight.","type":"integer","minimum":1,"maximum":9007199254740991},
+            "power_bundle": {"description":"Relative power_bundle weight.","type":"integer","minimum":1,"maximum":9007199254740991}
+          }
+        }
+      }
+    },
+    "implementation_checklist": {
+      "description": "Design checklist.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Task.","type":"string","pattern":"\\S"}
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dialogue",
+  "description": "NpcDialogueRunner node graph.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["story_id","start_node","nodes"],
+  "properties": {
+    "story_id": {"description":"Owning story.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+    "npc_id": {"description":"Local speaker identifier, distinct from the journal NPC key.","type":"string","pattern":"\\S"},
+    "npc_name": {"description":"Speaker display name.","type":"string","pattern":"\\S"},
+    "start_node": {"description":"Default entry node.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+    "item_aliases": {
+      "description": "Local shorthand to inventory item ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {"description":"Canonical item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"}
+    },
+    "journal_map": {
+      "description": "Journal aliases selected by story variable.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Variable name and value-to-encounter mappings.",
+        "type": "object",
+        "minProperties": 2,
+        "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+        "additionalProperties": {"description":"Encounter ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+        "properties": {"variable":{"description":"Story variable to read.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"}},
+        "required": ["variable"]
+      }
+    },
+    "nodes": {
+      "description": "Nodes by ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Dialogue line or automatic branch.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "speaker": {"description":"Speaker name, player, 我 or System.","type":"string","pattern":"\\S"},
+          "text": {"description":"Panel line, empty on silent system transitions.","type":"string"},
+          "bubble": {"description":"Short speech bubble, empty to suppress it.","type":"string"},
+          "next": {"description":"Following node ID or empty string to stop.","type":"string"},
+          "options": {
+            "description": "Player responses.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "description": "One response.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text","next"],
+              "properties": {
+                "text": {"description":"Choice label.","type":"string","pattern":"\\S"},
+                "next": {"description":"Destination node.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+                "condition_check": {
+                  "description": "Optional item requirement.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["has_item"],
+                  "properties": {
+                    "has_item": {"description":"Item ID or local alias.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+                    "count": {"description":"Units needed, default one.","type":"integer","minimum":1,"maximum":9007199254740991}
+                  }
+                }
+              }
+            }
+          },
+          "actions": {
+            "description": "Side effects executed on entry.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "open_gate": {"description":"Accept the quest and open the gate.","type":"boolean"},
+              "trigger_quest": {"description":"Start the quest on key presence.","type":"boolean"},
+              "clear_checkpoint": {"description":"Forget the saved node.","type":"boolean"},
+              "set_variable": {
+                "description": "Story variables to write.",
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+                "additionalProperties": {"description":"Scalar run state value.","type":["boolean","integer","string"]}
+              },
+              "remove_item": {"description":"Item ID or alias to consume.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "give_item": {"description":"Item ID or alias to grant.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "count": {"description":"Units granted or removed, default one.","type":"integer","minimum":1,"maximum":9007199254740991},
+              "unlock_journal_entry": {"description":"Journal map key or literal encounter ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "spawn_reward_loot": {
+                "description": "Reward loot bucket from the associated story.",
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"
+              },
+              "end_dialogue": {"description":"Complete this story.","type":"boolean"},
+              "close_dialogue": {"description":"Close the session.","type":"boolean"},
+              "trigger_clone_restart": {"description":"Invoke the clone restart callback.","type":"boolean"},
+              "start_thunder_boss": {"description":"Begin the Thunder fight.","type":"boolean"}
+            },
+            "minProperties": 1
+          },
+          "condition": {
+            "description": "Automatic two-way branch.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["if_true","if_false"],
+            "properties": {
+              "has_item": {"description":"Item ID or local alias.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "count": {"description":"Units needed, default one.","type":"integer","minimum":1,"maximum":9007199254740991},
+              "random_below": {"description":"Probability of taking the true branch.","type":"number","minimum":0,"maximum":1},
+              "thunder_recognition": {"description":"Expected recognition state.","type":"string","enum":["ally","enemy"]},
+              "if_true": {"description":"Node on success.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+              "if_false": {"description":"Node on failure.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"}
+            },
+            "oneOf": [{"required":["has_item"]},{"required":["random_below"]},{"required":["thunder_recognition"]}],
+            "dependentRequired": {"count":["has_item"]}
+          }
+        },
+        "oneOf": [{"required":["condition"],"maxProperties":1},{"required":["speaker","text"],"anyOf":[{"required":["next"]},{"required":["options"]},{"required":["actions"]}]}]
+      }
+    }
+  },
+  "dependentRequired": {"npc_id":["npc_name"],"npc_name":["npc_id"]}
+}

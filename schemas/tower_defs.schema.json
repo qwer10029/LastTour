@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tower_defs",
+  "description": "NightTdDefs buildable towers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["towers"],
+  "properties": {
+    "towers": {
+      "description": "Tower definitions by type ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Tower statistics.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name","cost","range","damage","fire_interval","hp","color","radius","desc","build_cost","salvage","is_hack_tower","upkeep","power_curve"],
+        "properties": {
+          "name": {"description":"Display name.","type":"string","pattern":"\\S"},
+          "cost": {"description":"Deployment point cost.","type":"integer","minimum":1,"maximum":9007199254740991},
+          "range": {"description":"Target radius in pixels, zero for contact-only towers.","type":"number","minimum":0},
+          "damage": {"description":"Base damage per hit.","type":"number","minimum":0},
+          "fire_interval": {"description":"Seconds per attack, zero for non-firing towers.","type":"number","minimum":0},
+          "hp": {"description":"Maximum HP.","type":"number","exclusiveMinimum":0},
+          "color": {"description":"Display color in #RRGGBB format.","type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+          "radius": {"description":"Body radius in pixels.","type":"number","exclusiveMinimum":0},
+          "desc": {"description":"Build menu tooltip.","type":"string","pattern":"\\S"},
+          "build_cost": {
+            "description": "Construction materials by item ID.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+            "additionalProperties": {"description":"Units of this item.","type":"integer","minimum":1,"maximum":9007199254740991}
+          },
+          "salvage": {
+            "description": "Base recovered materials by item ID.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+            "additionalProperties": {"description":"Units of this item.","type":"integer","minimum":1,"maximum":9007199254740991}
+          },
+          "is_hack_tower": {"description":"Enables manual hacking.","type":"boolean"},
+          "upkeep": {"description":"Power consumed per second at nominal power.","type":"number","minimum":0},
+          "slow_factor": {"description":"Remaining speed fraction while slowed.","type":"number","minimum":0,"maximum":1},
+          "applies_slow": {"description":"Enables area slowdown.","type":"boolean"},
+          "one_shot": {"description":"Consumed on trigger.","type":"boolean"},
+          "hack_rate": {"description":"Hacking progress per second.","type":"number","exclusiveMinimum":0},
+          "splash_radius": {"description":"Area damage radius in pixels.","type":"number","exclusiveMinimum":0},
+          "power_curve": {
+            "description": "Coefficients per extra power level.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["damage_per_power","firerate_per_power"],
+            "properties": {
+              "damage_per_power": {"description":"Relative damage increase.","type":"number","minimum":0},
+              "firerate_per_power": {"description":"Relative fire rate increase.","type":"number","minimum":0},
+              "slow_per_power": {"description":"Extra slowing fraction.","type":"number","minimum":0,"maximum":1},
+              "hackrate_per_power": {"description":"Relative hacking speed increase.","type":"number","minimum":0}
+            }
+          }
+        }
+      }
+    }
+  }
+}

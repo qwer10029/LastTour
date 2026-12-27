@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "journal_encounters",
+  "description": "JournalData legacy encounter index.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["required_stories_for_truth","required_for_truth","encounters"],
+  "properties": {
+    "required_stories_for_truth": {
+      "description": "Stories required by the story-based ending check.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Story ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "uniqueItems": true
+    },
+    "required_for_truth": {
+      "description": "Journal entries required by the encounter-based ending check.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Encounter ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "uniqueItems": true
+    },
+    "encounters": {
+      "description": "Journal entries.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "An unlockable diary page.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["encounter_id","npc_id","title","journal_body"],
+        "properties": {
+          "encounter_id": {"description":"Unique journal key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "npc_id": {"description":"Canonical NPC ID from stories.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "title": {"description":"Journal page title.","type":"string","pattern":"\\S"},
+          "journal_body": {"description":"Full diary text.","type":"string","pattern":"\\S"}
+        }
+      }
+    }
+  }
+}

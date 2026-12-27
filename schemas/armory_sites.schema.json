@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "armory_sites",
+  "description": "ArmorySiteData placement and loot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["layer_count_range","blueprint_roll_pool","sites"],
+  "properties": {
+    "_comment": {"description":"Author notes.","type":"string","pattern":"\\S"},
+    "layer_count_range": {
+      "description": "Inclusive counts by world layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["1","2","3"],
+      "properties": {
+        "1": {
+          "description": "Minimum and maximum sites on layer 1.",
+          "type": "array",
+          "minItems": 2,
+          "items": {"description":"Site count.","type":"integer","minimum":0,"maximum":9007199254740991},
+          "maxItems": 2
+        },
+        "2": {
+          "description": "Minimum and maximum sites on layer 2.",
+          "type": "array",
+          "minItems": 2,
+          "items": {"description":"Site count.","type":"integer","minimum":0,"maximum":9007199254740991},
+          "maxItems": 2
+        },
+        "3": {
+          "description": "Minimum and maximum sites on layer 3.",
+          "type": "array",
+          "minItems": 2,
+          "items": {"description":"Site count.","type":"integer","minimum":0,"maximum":9007199254740991},
+          "maxItems": 2
+        }
+      }
+    },
+    "blueprint_roll_pool": {
+      "description": "Blueprint pickup candidates.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"description":"Generic or catalog blueprint item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"}
+    },
+    "sites": {
+      "description": "Available sites, sampled without replacement.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "Armory site.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site_id","building_label","blueprint_count"],
+        "properties": {
+          "site_id": {"description":"Unique map site ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "building_label": {"description":"Building sign.","type":"string","pattern":"\\S"},
+          "blueprint_count": {"description":"Base blueprint slots before squad scaling.","type":"integer","minimum":0,"maximum":2},
+          "extra_loot": {
+            "description": "Additional drops within two base slots.",
+            "type": "array",
+            "minItems": 1,
+            "items": {"description":"Item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+            "maxItems": 2
+          }
+        }
+      }
+    }
+  }
+}

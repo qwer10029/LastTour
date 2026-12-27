@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tower_upgrades",
+  "description": "NightTdUpgrades consumable rewards.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["upgrades","defaults"],
+  "properties": {
+    "_comment": {"description":"Author notes.","type":"string","pattern":"\\S"},
+    "upgrades": {
+      "description": "Upgrade definitions by usable item ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Installed upgrade.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name","effect_text","deltas"],
+        "properties": {
+          "name": {"description":"Inventory name.","type":"string","pattern":"\\S"},
+          "effect_text": {"description":"Effect summary.","type":"string","pattern":"\\S"},
+          "deltas": {
+            "description": "Multiply existing stats by one plus each delta.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "damage_mult": {"description":"Increase to damage_mult as a fraction.","type":"number","exclusiveMinimum":0},
+              "range_mult": {"description":"Increase to range_mult as a fraction.","type":"number","exclusiveMinimum":0},
+              "tower_hp_mult": {"description":"Increase to tower_hp_mult as a fraction.","type":"number","exclusiveMinimum":0}
+            },
+            "minProperties": 1
+          }
+        }
+      }
+    },
+    "defaults": {
+      "description": "Initial global tower multipliers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["damage_mult","range_mult","tower_hp_mult"],
+      "properties": {
+        "damage_mult": {"description":"Starting damage_mult within save sanitizer limits.","type":"number","minimum":1,"maximum":10},
+        "range_mult": {"description":"Starting range_mult within save sanitizer limits.","type":"number","minimum":1,"maximum":10},
+        "tower_hp_mult": {"description":"Starting tower_hp_mult within save sanitizer limits.","type":"number","minimum":1,"maximum":10}
+      }
+    }
+  }
+}

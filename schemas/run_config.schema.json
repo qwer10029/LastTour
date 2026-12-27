@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "run_config",
+  "description": "GameManager run setup.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["difficulty_names","squads","starting_items"],
+  "properties": {
+    "difficulty_names": {
+      "description": "Menu labels.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["easy","normal","hard"],
+      "properties": {
+        "easy": {"description":"easy difficulty name.","type":"string","pattern":"\\S"},
+        "normal": {"description":"normal difficulty name.","type":"string","pattern":"\\S"},
+        "hard": {"description":"hard difficulty name.","type":"string","pattern":"\\S"}
+      }
+    },
+    "squads": {
+      "description": "Squad definitions by ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Squad options.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name","description","repair_discount","fuel_multiplier"],
+        "properties": {
+          "name": {"description":"Menu name.","type":"string","pattern":"\\S"},
+          "description": {"description":"Menu explanation of the bonus.","type":"string","pattern":"\\S"},
+          "repair_discount": {"description":"Legacy flat repair discount.","type":"integer","minimum":0,"maximum":9007199254740991},
+          "fuel_multiplier": {"description":"Fuel use multiplier.","type":"number","exclusiveMinimum":0},
+          "building_resource_multiplier": {"description":"Multiplier on indoor pickups, default 1.","type":"number","minimum":1}
+        }
+      },
+      "required": ["scavenger","logistics"]
+    },
+    "starting_items": {
+      "description": "Inventory before run initialization.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default","squad_overrides","difficulty_adjustments"],
+      "properties": {
+        "default": {"$ref":"#/$defs/amounts","description":"Base quantities before squad and difficulty changes."},
+        "squad_overrides": {
+          "description": "Replacement quantities by squad ID, applied before difficulty.",
+          "type": "object",
+          "minProperties": 0,
+          "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "additionalProperties": {"$ref":"#/$defs/amounts"}
+        },
+        "difficulty_adjustments": {
+          "description": "Changes to the selected loadout.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["easy_add","hard_reduce"],
+          "properties": {
+            "easy_add": {"$ref":"#/$defs/amounts","description":"Extra items on easy."},
+            "hard_reduce": {"$ref":"#/$defs/amounts","description":"Amounts subtracted on hard, floored at zero."}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "amounts": {
+      "description": "Quantities by item ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {"description":"Item quantity.","type":"integer","minimum":0,"maximum":9007199254740991}
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "enemy_defs",
+  "description": "NightTdDefs enemy types.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enemies"],
+  "properties": {
+    "enemies": {
+      "description": "Enemy definitions by type ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "Enemy statistics.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name","hp","speed","base_damage","color","radius","armor","hack_resist","is_shepherd"],
+        "properties": {
+          "name": {"description":"Display name.","type":"string","pattern":"\\S"},
+          "hp": {"description":"Maximum HP.","type":"number","exclusiveMinimum":0},
+          "speed": {"description":"Default movement in pixels per second.","type":"number","exclusiveMinimum":0},
+          "base_damage": {"description":"Base attack damage.","type":"number","minimum":0},
+          "color": {"description":"Display color in #RRGGBB format.","type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+          "radius": {"description":"Body radius in pixels.","type":"number","exclusiveMinimum":0},
+          "armor": {"description":"Damage reduction fraction.","type":"number","minimum":0,"maximum":1},
+          "hack_resist": {"description":"Hacking resistance multiplier.","type":"number","exclusiveMinimum":0},
+          "is_shepherd": {"description":"Commands other enemies.","type":"boolean"},
+          "heal_radius": {"description":"Allied repair radius in pixels.","type":"number","exclusiveMinimum":0},
+          "heal_per_sec": {"description":"Allied HP restored per second.","type":"number","exclusiveMinimum":0},
+          "hack_immune": {"description":"Blocks hacking.","type":"boolean"},
+          "effect_immune": {"description":"Blocks status effects.","type":"boolean"},
+          "breach_damage_factor": {"description":"Fraction of maximum base HP lost on breach.","type":"number","minimum":0,"maximum":1},
+          "summon_enemy": {"description":"Enemy type spawned by this unit.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+          "summon_interval_sec": {"description":"Seconds between summons.","type":"number","exclusiveMinimum":0},
+          "max_summoned_alive": {"description":"Concurrent summons allowed per parent.","type":"integer","minimum":1,"maximum":9007199254740991}
+        },
+        "dependentRequired": {
+          "heal_radius": ["heal_per_sec"],
+          "heal_per_sec": ["heal_radius"],
+          "summon_enemy": ["summon_interval_sec","max_summoned_alive"],
+          "summon_interval_sec": ["summon_enemy","max_summoned_alive"],
+          "max_summoned_alive": ["summon_enemy","summon_interval_sec"]
+        }
+      }
+    }
+  }
+}

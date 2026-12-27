@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "energy",
+  "description": "NightTdEnergy reactor and pathfinding difficulty.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reactor","difficulty_danger_weight"],
+  "properties": {
+    "reactor": {
+      "description": "Base reactor settings before blueprint modifiers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["production_rate","capacity","starting"],
+      "properties": {
+        "production_rate": {"description":"Power produced per second.","type":"number","minimum":0},
+        "capacity": {"description":"Maximum stored energy.","type":"number","exclusiveMinimum":0},
+        "starting": {"description":"Initial energy, at most capacity.","type":"number","minimum":0}
+      }
+    },
+    "difficulty_danger_weight": {
+      "description": "Enemy avoidance of tower fire by difficulty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["0","1","2"],
+      "properties": {
+        "0": {"description":"Easy weight.","type":"number","minimum":0},
+        "1": {"description":"Normal weight.","type":"number","minimum":0},
+        "2": {"description":"Hard weight.","type":"number","minimum":0}
+      }
+    }
+  }
+}

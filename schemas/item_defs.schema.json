@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "item_defs",
+  "description": "ItemDefs inventory and repair recipes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["loot_fallback_item","repair_costs","vehicle_repair","craft_parts","items","loot_by_building"],
+  "properties": {
+    "loot_fallback_item": {"description":"Default drop item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+    "repair_costs": {
+      "description": "Alternative costs for one elevator repair step.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parts_each","scrap_each","wood_each","scrap_alt_each"],
+      "properties": {
+        "parts_each": {"description":"Parts for preferred repair.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "scrap_each": {"description":"Scrap for scrap-only repair.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "wood_each": {"description":"Wood for mixed repair.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "scrap_alt_each": {"description":"Scrap for mixed repair.","type":"integer","minimum":1,"maximum":9007199254740991}
+      }
+    },
+    "vehicle_repair": {
+      "description": "Vehicle repair recipe.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parts_each","wood_each","heal_amount"],
+      "properties": {
+        "parts_each": {"description":"Parts spent.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "wood_each": {"description":"Wood spent.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "heal_amount": {"description":"Vehicle HP restored.","type":"number","minimum":1}
+      }
+    },
+    "craft_parts": {
+      "description": "Parts crafting recipe.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scrap_cost","fuel_cost","parts_out"],
+      "properties": {
+        "scrap_cost": {"description":"Scrap spent.","type":"integer","minimum":1,"maximum":9007199254740991},
+        "fuel_cost": {"description":"Fuel spent.","type":"integer","minimum":0,"maximum":9007199254740991},
+        "parts_out": {"description":"Parts produced.","type":"integer","minimum":1,"maximum":9007199254740991}
+      }
+    },
+    "items": {
+      "description": "Inventory definitions keyed by canonical item ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"description":"Lookup key.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"},
+      "additionalProperties": {
+        "description": "A stackable item.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name","desc","stack_max","color","usable"],
+        "properties": {
+          "name": {"description":"Display name.","type":"string","pattern":"\\S"},
+          "desc": {"description":"Inventory tooltip.","type":"string","pattern":"\\S"},
+          "stack_max": {"description":"Maximum units per stack.","type":"integer","minimum":1,"maximum":9007199254740991},
+          "color": {"description":"Display color in #RRGGBB format.","type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+          "usable": {"description":"Whether the player may activate this item.","type":"boolean"},
+          "restore_stamina": {"description":"Stamina restored per use.","type":"number","exclusiveMinimum":0},
+          "restore_fuel": {"description":"Vehicle fuel restored per use.","type":"number","exclusiveMinimum":0}
+        }
+      },
+      "required": ["supplies","fuel","wood","parts","scrap","blueprint:armory"]
+    },
+    "loot_by_building": {
+      "description": "Drop pools keyed by building type with a required fallback.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "description": "Building or fallback.",
+        "type": "string",
+        "enum": ["warehouse","garage","market","archive","hub","barracks","armory","radar","command","elevator","kunlun_control","default"]
+      },
+      "additionalProperties": {
+        "description": "Random choices.",
+        "type": "array",
+        "minItems": 1,
+        "items": {"description":"Item ID.","type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$"}
+      },
+      "required": ["default"]
+    }
+  }
+}
