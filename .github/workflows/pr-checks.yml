@@ -1,0 +1,79 @@
+name: PR checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest==8.4.2
+      - run: python -m pytest -q
+
+  data:
+    name: Validate game data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python tools/validate_data.py
+
+  godot:
+    name: Godot headless
+    if: vars.ENABLE_GODOT_CHECKS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.6.3
+        working-directory: ${{ runner.temp }}
+        env:
+          GODOT_SHA512: a035258da32b77f966a5376f9fa29c30a6adde826a85ba918e1605bd1fc9823eba7d85f1dd5e748956bd2ba72827c0025ffa11bb82aec91128c407a2e723c99c
+        run: |
+          binary=Godot_v4.6.3-stable_linux.x86_64
+          curl -fsSL --retry 3 -o godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/$binary.zip"
+          echo "$GODOT_SHA512  godot.zip" | sha512sum --check
+          unzip -q godot.zip "$binary"
+          install -Dm755 "$binary" bin/godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Import assets, start the main scene and run regression checks
+        shell: bash
+        working-directory: game
+        run: |
+          run_godot() {
+            local log="$RUNNER_TEMP/godot.log"
+            XDG_DATA_HOME="$(mktemp -d)" timeout 5m godot --headless --path . "$@" 2>&1 | tee "$log"
+            # Godot can exit successfully after a script error.
+            if grep -E '^(SCRIPT )?ERROR:' "$log"; then
+              exit 1
+            fi
+          }
+
+          run_godot --import
+          run_godot --quit-after 2
+          for script in tools/*_checks.gd; do
+            echo "::group::$script"
+            run_godot --script "res://$script"
+            echo "::endgroup::"
+          done

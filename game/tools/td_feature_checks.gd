@@ -119,7 +119,8 @@ func _check_tutorial_craft_button() -> void:
 	root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(root_control)
 
-	var backpack := BackpackUI.new()
+	# --script 编译时 JournalData 尚未注册，等 autoload 就绪再加载背包。
+	var backpack: Control = load("res://scripts/ui/backpack_ui.gd").new()
 	root_control.add_child(backpack)
 	await process_frame
 

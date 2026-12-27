@@ -34,6 +34,20 @@
 
 Windows 导出包不在 Git 仓库中（根目录 `.gitignore` 忽略了 `*.exe` / `*.pck` / `*.mp4`）。可用 Godot 4.6 打开 `game/project.godot`，按 `game/export_presets.cfg` 导出后再本地试玩。
 
+### PR 自动检查
+
+创建、更新或重新打开 PR 时，[GitHub Actions](.github/workflows/pr-checks.yml) 会并行运行 pytest 和数据校验。可在仓库根目录用 Python 3.12 复现。
+
+```bash
+python -m pip install pytest==8.4.2
+python -m pytest -q
+python tools/validate_data.py
+```
+
+数据校验只依赖 Python 标准库，检查 `game/data/` 下的 JSON 格式、重复键、剧情与对话引用、塔防波次中的敌人和数量。
+
+Godot 无头检查默认关闭。在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 中添加仓库变量 `ENABLE_GODOT_CHECKS`，值设为 `true` 即可启用。Godot 4.6.3 会先导入资源，启动主场景两帧，再用独立的存档目录逐个运行 `game/tools/*_checks.gd`。
+
 ### 基本操作
 
 详见 [docs/dev/游戏快速上手指南.md](./docs/dev/游戏快速上手指南.md)。简要：
